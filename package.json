@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"build:codec":"esbuild codec-entry.js --bundle --format=iife --global-name=GifCodec --minify --outfile=vendor/gif-codec.js"},"devDependencies":{"esbuild":"0.25.12","gifuct-js":"2.1.2","gifenc":"1.0.3"}}

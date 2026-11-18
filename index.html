@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BMS 6S · C3</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="gif-playlist-inline.css?v=20261118-1">
+</head>
+<body><main>
+<header><div><h1>BMS 6S · C3</h1><p id="connection">Chưa kết nối BLE</p></div><button id="connect">Kết nối</button><button id="disconnect" disabled>Ngắt</button></header>
+<nav><button data-tab="bms" aria-pressed="true">BMS</button><button data-tab="gif" aria-pressed="false">Ảnh / GIF</button><button data-tab="ota" aria-pressed="false">Firmware OTA</button></nav>
+<section id="bms" class="panel">
+ <div class="headline"><strong id="soc">—%</strong><div><span id="capacity">— / — mAh</span><p id="bmsState">Chờ dữ liệu UART</p></div></div>
+ <div class="stats"><div>Điện áp <b id="voltage">— V</b></div><div>Dòng <b id="current">— A</b></div><div>Công suất <b id="power">— W</b></div><div>Nhiệt độ <b id="temp">— °C</b></div><div>Thời gian còn <b id="eta">—</b></div><div>Chu kỳ <b id="cycles">—</b></div></div>
+ <table><thead><tr><th>Cell</th><th>Điện áp</th><th>Cân bằng</th></tr></thead><tbody id="cells"></tbody></table>
+ <p id="rawStatus">Status — · Protection — · modeWord —</p><p id="age">Chưa nhận dữ liệu</p>
+ <details><summary>Khung UART gần nhất</summary><pre id="raw"></pre></details>
+ <div class="row"><label>Màn TFT <select id="page">   <option value="0">Tổng quan</option>
+   <option value="1">6 cell</option>
+   <option value="2">Biểu đồ sạc/xả</option>
+   <option value="3">Dung lượng</option>
+   <option value="4">GIF toàn màn</option>
+  </select></label><button id="setPage" disabled>Đổi trang</button><label>Đèn nền <input id="brightness" type="range" min="0" max="255" value="200"></label><button id="setBrightness" disabled>Đặt độ sáng</button></div>
+ <div class="row"><button id="saveLog">Tải log CSV</button><button id="readInfo" disabled>Thông tin C3</button></div><pre id="deviceInfo">—</pre>
+</section>
+<section id="gif" class="panel" hidden>
+ <h2>Ảnh / GIF → 240 × 240</h2>
+ <p id="memoryInfo">Kết nối C3 để xem bộ nhớ</p>
+<progress
+  id="flashUsage"
+  max="100"
+  value="0"
+  aria-label="Mức sử dụng bộ nhớ lưu GIF">
+</progress>
+ <input id="imageFile" type="file" accept="image/gif,image/png,image/jpeg,image/webp">
+ <p id="imageInfo">Chọn ảnh hoặc GIF. Xử lý trên máy của bạn.</p>
+ <div class="editor"><canvas id="preview" width="240" height="240" aria-label="Xem trước TFT 240x240"></canvas><div class="sliders">
+ <label>Canh ảnh <select id="fit"><option value="cover">Lấp đầy, cắt phần dư</option><option value="contain">Giữ trọn ảnh</option></select></label>
+ <label>Phóng / thu <input id="zoom" type="range" min="50" max="300" value="100"></label>
+ <label>Dịch ngang <input id="panX" type="range" min="-120" max="120" value="0"></label>
+ <label>Dịch dọc <input id="panY" type="range" min="-120" max="120" value="0"></label>
+ <label>Xoay <select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+ <label>Nền <input id="background" type="color" value="#000000"></label>
+ <label>Tốc độ <select id="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option></select></label>
+ <label>Màu <select id="colors"><option value="64">64</option><option value="128" selected>128</option><option value="256">256</option></select></label>
+ </div></div>
+ <div class="row"><button id="play">Tạm dừng</button><label>Khung <input id="frame" type="range" min="0" max="0" value="0"></label><button id="resetImage">Canh giữa</button></div>
+ <div class="row"><label>Từ khung <input id="firstFrame" type="number" min="1" value="1"></label><label>Đến khung <input id="lastFrame" type="number" min="1" value="1"></label><label>Giữ mỗi <select id="skip"><option value="1">1 khung</option><option value="2">2 khung</option><option value="3">3 khung</option><option value="4">4 khung</option></select></label></div>
+ <div class="row"><button id="convert" disabled>Tạo GIF 240×240</button><button id="downloadGif" disabled>Tải GIF đã chỉnh</button><button id="uploadGif" disabled>Nạp GIF vào C3</button></div><p id="convertState">Chưa tạo GIF</p>
+</section>
+<section id="ota" class="panel" hidden><h2>Cập nhật firmware C3 qua BLE</h2><p>Chọn application <code>firmware.bin</code> của chính dự án này, đúng bản flash 4 MB hoặc 16 MB đang dùng. Bản đầu nạp qua USB.</p><input id="firmwareFile" type="file" accept=".bin"><button id="uploadFirmware" disabled>Nạp firmware</button></section>
+<section class="transfer"><progress id="progress" max="100" value="0"></progress><p id="transferState" aria-live="polite">Sẵn sàng</p><button id="cancel" disabled>Hủy nạp</button></section>
+<details><summary>Nhật ký</summary><pre id="log"></pre></details>
+<p class="note">Chrome/Edge trên máy tính hoặc Chrome Android · mở qua localhost hoặc HTTPS. BLE hoạt động trong tầm Bluetooth.</p>
+</main><script src="vendor/gif-codec.js"></script><script type="module" src="./app.js?v=20261118-1"></script></body></html>
