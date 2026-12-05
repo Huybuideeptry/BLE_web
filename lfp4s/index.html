@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050909">
+  <title>A123 4S2P · BMS BLE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="top"><span class="bt">ᛒ</span><div class="identity"><strong>A123 4S2P</strong><small id="device">Chưa kết nối</small></div><button id="connect" class="connect">Kết nối</button></header>
+    <main>
+      <div class="switches"><div>CHG <b id="chg">—</b></div><div>DSG <b id="dsg">—</b></div><div>BAL <b id="bal">—</b></div></div>
+      <section class="dial" aria-label="Dung lượng pin"><svg class="arc" viewBox="0 0 300 300" aria-hidden="true"><circle class="track" cx="150" cy="150" r="124"/><circle id="progress" class="progress" cx="150" cy="150" r="124"/></svg><div class="dial-content"><div id="soc" class="soc">—</div><div class="pill" id="voltage">— V</div><div class="pill" id="current">— A</div><small id="soc-note">SOC chưa hiệu chuẩn</small></div></section>
+      <div id="message" class="message">Kết nối BLE để đọc trạng thái BMS</div>
+      <section class="stats four"><div><strong id="hi" class="blue">—</strong><span>Cell cao (V)</span></div><div><strong id="lo" class="red">—</strong><span>Cell thấp (V)</span></div><div><strong id="delta">—</strong><span>Lệch (mV)</span></div><div><strong id="balance-current">—</strong><span>Dòng cân bằng</span></div></section>
+      <section class="stats four"><div><strong>5,00</strong><span>Danh định (Ah)</span></div><div><strong id="remaining">—</strong><span>Còn lại (Ah)</span></div><div><strong id="cycles">—</strong><span>Cycle EFC</span></div><div><strong id="soh">—</strong><span>SOH (%)</span></div></section>
+      <section class="panel"><div class="section-title">Bốn nhóm cell <span>4S2P · A123 ANR26650M1-B</span></div><div class="cells"><div>Cell 1 <strong id="c1">—</strong></div><div>Cell 2 <strong id="c2">—</strong></div><div>Cell 3 <strong id="c3">—</strong></div><div>Cell 4 <strong id="c4">—</strong></div></div></section>
+      <section class="panel summary"><div>Trạng thái <b id="state">—</b></div><div>Công suất <b id="power">—</b></div><div>Nhiệt độ <b>Chưa hiệu chuẩn</b></div><div>Địa chỉ I²C <b id="addr">—</b></div></section>
+      <section class="panel actions"><p>Chỉ xác nhận đầy sau khi sạc LiFe 4S đến 3,60 V/cell và dòng sạc đã giảm. SOC cần dòng điện được hiệu chuẩn trong firmware.</p><button id="full" disabled>Xác nhận pin đã đầy</button><p id="action-result" role="status"></p></section>
+    </main>
+    <footer><span>●</span> Trạng thái <span>⌂</span> Trang chính <span>⚙</span> A123 4S2P</footer>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
