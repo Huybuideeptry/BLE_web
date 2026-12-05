@@ -79,7 +79,7 @@ uint16_t pairAt(const uint8_t* b, uint8_t addr) {
 }
 
 bool measure() {
-  uint8_t b[28];
+  uint8_t b[23]; // 0x60..0x76; enough for 4S cell4, within 0x60..0x7A status bank
   if (!readRegs(0x60, b, sizeof(b))) { valid = false; currentA = NAN; return false; }
   uint16_t nextMv[4];
   for (int i = 0; i < 4; ++i) {
