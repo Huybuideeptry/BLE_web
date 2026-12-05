@@ -2,7 +2,7 @@ name: Build ESP32-C3 firmware
 on:
   push:
     paths:
-      - 'firmware/moli3206_c3/**'
+      - 'firmware/**'
       - '.github/workflows/firmware-build.yml'
   workflow_dispatch:
 permissions:
@@ -21,4 +21,6 @@ jobs:
           arduino-cli core install esp32:esp32
           arduino-cli lib install NimBLE-Arduino
       - name: Compile for ESP32-C3
-        run: arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_c3
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_c3
+          arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_probe
