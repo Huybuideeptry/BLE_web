@@ -1,3 +1,6 @@
+import { connectRegisters, disconnectRegisters } from './register-view.js?v=registers1';
+let gattQueue=Promise.resolve();
+const serialGatt=fn=>{const task=gattQueue.then(fn);gattQueue=task.catch(()=>{});return task};
 const SERVICE='b5f60001-8b1c-46f9-99d4-3a902b01a123';
 const LIVE='b5f60002-8b1c-46f9-99d4-3a902b01a123';
 const META='b5f60003-8b1c-46f9-99d4-3a902b01a123';
@@ -15,8 +18,8 @@ function parseLive(d){
   const signed=d.getInt16(13,true),soc=d.getUint16(15,true),rem=d.getUint16(17,true);
   return {valid:!!(f&1),currentValid:!!(f&2),socValid:!!(f&4),
     flags:[d.getUint8(2),d.getUint8(3),d.getUint8(4)],cells:v,
-    current:signed===32767?null:signed/100,
-    soc:soc===65535?null:soc/10,remaining:rem===65535?null:rem,seq:d.getUint8(19)};
+    current:!(f&2)||signed===32767?null:signed/100,
+    soc:!(f&4)||soc===65535?null:soc/10,remaining:!(f&4)||rem===65535?null:rem,seq:d.getUint8(19)};
 }
 
 function render(x){
@@ -72,7 +75,9 @@ function histFlags(f1,f2){
 async function refreshMeta(){
   if(!meta)return;
   try{
-    const v=await meta.readValue();
+    const target=meta;
+    const v=await serialGatt(()=>target.readValue());
+    if(meta!==target)return;
     if(v.byteLength!==20||v.getUint8(0)!==1)return;
     const cycles=v.getUint32(5,true);
     show('cycles',v.getUint8(1)&4?(cycles/1000).toFixed(2):'—');
@@ -93,7 +98,7 @@ async function refreshMeta(){
 }
 
 function disconnected(){
-  clearInterval(metaTimer);live=meta=control=null;
+  clearInterval(metaTimer);disconnectRegisters();live=meta=control=null;
   show('device','Chưa kết nối');show('connect','Kết nối');
   $('full').disabled=true;$('zero').disabled=true;
   status('Đã ngắt BLE. Chạm Kết nối để thử lại');
@@ -116,6 +121,7 @@ async function connect(){
     show('device',device.name||'MoLi3206');show('connect','Ngắt');
     status('Đã kết nối · đang chờ dữ liệu');
     await refreshMeta();
+    await connectRegisters(service,serialGatt);
     metaTimer=setInterval(refreshMeta,5000);
   }catch(e){
     status('Kết nối lỗi: '+e.message,'bad');
@@ -129,7 +135,7 @@ $('full').addEventListener('click',async()=>{
   if(!control)return;
   if(!confirm('Chỉ xác nhận khi 4 nhóm cell đã được sạc đầy và dòng sạc đã giảm. Đặt SOC = 100%?'))return;
   try{
-    await control.writeValueWithResponse(new TextEncoder().encode('FULL'));
+    await serialGatt(()=>control.writeValueWithResponse(new TextEncoder().encode('FULL')));
     await refreshMeta();
     show('action-result','Đã gửi lệnh; nếu không thấy SOC 100%, firmware chưa chấp nhận điều kiện đầy (cell phải trong 3,45–3,62 V và dòng < 0,5 A)');
   }catch(e){show('action-result','Không thể xác nhận: '+e.message)}
@@ -139,7 +145,7 @@ $('zero').addEventListener('click',async()=>{
   if(!control)return;
   if(!confirm('Đã rút sạc và ngắt hoàn toàn tải chưa? Lệnh lấy mẫu dòng khoảng 5 giây để đặt mức 0.'))return;
   try{
-    await control.writeValueWithResponse(new TextEncoder().encode('ZERO'));
+    await serialGatt(()=>control.writeValueWithResponse(new TextEncoder().encode('ZERO')));
     show('action-result','Đã gửi ZERO · giữ nguyên không sạc/không tải khoảng 5 giây rồi kiểm tra dòng ≈ 0.00 A');
   }catch(e){show('action-result','Không gửi được ZERO: '+e.message)}
 });

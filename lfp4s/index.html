@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#050909">
   <title>A123 4S2P · BMS BLE</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=registers1">
 </head>
 <body>
   <div class="shell">
     <header class="top"><span class="bt">ᛒ</span><div class="identity"><strong>A123 4S2P</strong><small id="device">Chưa kết nối</small></div><button id="connect" class="connect">Kết nối</button></header>
     <main>
+      <div id="view-status" role="tabpanel" aria-labelledby="tab-status">
       <div class="switches"><div>CHG <b id="chg">—</b></div><div>DSG <b id="dsg">—</b></div><div>BAL <b id="bal">—</b></div></div>
       <section class="dial" aria-label="Dung lượng pin"><svg class="arc" viewBox="0 0 300 300" aria-hidden="true"><circle class="track" cx="150" cy="150" r="124"/><circle id="progress" class="progress" cx="150" cy="150" r="124"/></svg><div class="dial-content"><div id="soc" class="soc">—</div><div class="pill" id="voltage">— V</div><div class="pill" id="current">— A</div><small id="soc-note">SOC chưa hiệu chuẩn</small></div></section>
       <div id="message" class="message">Kết nối BLE để đọc trạng thái BMS</div>
@@ -18,9 +19,25 @@
       <section class="stats four"><div><strong>5,00</strong><span>Danh định (Ah)</span></div><div><strong id="remaining">—</strong><span>Còn lại (Ah)</span></div><div><strong id="cycles">—</strong><span>Cycle EFC</span></div><div><strong id="soh">—</strong><span>SOH (%)</span></div></section>
       <section class="panel"><div class="section-title">Bốn nhóm cell <span>4S2P · A123 ANR26650M1-B</span></div><div class="cells"><div>Cell 1 <strong id="c1">—</strong></div><div>Cell 2 <strong id="c2">—</strong></div><div>Cell 3 <strong id="c3">—</strong></div><div>Cell 4 <strong id="c4">—</strong></div></div></section>
       <section class="panel summary"><div>Trạng thái <b id="state">—</b></div><div>Công suất <b id="power">—</b></div><div>Nhiệt độ (NTC) <b id="temp">—</b></div><div>Địa chỉ I²C <b id="addr">—</b></div></section><div>Cờ lịch sử <b id="hist">—</b></div>
+      </div>
+      <section id="view-home" role="tabpanel" aria-labelledby="tab-home" hidden>
+        <div class="page-heading"><div><small>MoLi3206 · CHỈ ĐỌC</small><h1>Trang chính</h1></div><button id="reg-refresh" disabled>Đọc lại</button></div>
+        <p id="reg-status" class="reg-notice" role="status">Kết nối BLE để đọc thanh ghi.</p>
+        <div id="reg-summary" class="reg-summary"></div>
+        <div class="register-toolbar"><label>Tìm thanh ghi<input id="reg-search" type="search" placeholder="0x4A, BAL, nhiệt độ…"></label><label>Nhóm<select id="reg-group"><option value="all">Tất cả</option><option value="config">Cấu hình RAM</option><option value="status">Trạng thái / ADC</option><option value="control">Điều khiển</option><option value="otp">OTP</option></select></label></div>
+        <p class="reg-help">Quyền R/W là khả năng của chip; trang này chỉ đọc. Chạm từng dòng để xem bit. W1C: ghi 1 để xóa cờ — ứng dụng không thực hiện thao tác này.</p>
+        <p id="reg-count" class="reg-help"></p><div id="register-list"></div>
+      </section>
+      <div id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <section class="panel actions"><p>Chỉ xác nhận đầy sau khi sạc LiFe 4S đến 3,60 V/cell và dòng sạc đã giảm.</p><button id="full" disabled>Xác nhận pin đã đầy</button><p>Hiệu chỉnh offset dòng: rút sạc và ngắt hết tải trước khi bấm.</p><button id="zero" disabled>Zero dòng điện (không sạc, không tải)</button><p id="action-result" role="status"></p></section>
-    <footer><span>●</span> Trạng thái <span>⌂</span> Trang chính <span>⚙</span> A123 4S2P</footer>
+      </div>
+    </main>
+    <footer class="bottom-tabs" role="tablist" aria-label="Điều hướng">
+      <button id="tab-status" role="tab" aria-selected="true" aria-controls="view-status" data-tab="status"><span>●</span>Trạng thái</button>
+      <button id="tab-home" role="tab" aria-selected="false" aria-controls="view-home" data-tab="home"><span>⌂</span>Trang chính</button>
+      <button id="tab-settings" role="tab" aria-selected="false" aria-controls="view-settings" data-tab="settings"><span>⚙</span>Thiết lập</button>
+    </footer>
   </div>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=registers1"></script>
 </body>
 </html>
