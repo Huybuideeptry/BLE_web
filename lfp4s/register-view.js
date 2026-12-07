@@ -13,7 +13,7 @@ for(const row of registers){
 function filter(){
  const q=$('reg-search').value.trim().toLowerCase(),group=$('reg-group').value;let count=0;
  for(const {row,card} of rows.values()){
-  const visible=(group==='all'||row.group===group)&&`${hex(row.address)} ${row.name} ${row.description} ${row.fields.map(f=>f.name).join(' ')}`.toLowerCase().includes(q);
+  const visible=(group==='all'||row.group===group)&&(/^0x[0-9a-f]{1,2}$/.test(q)?row.address===Number(q):`${hex(row.address)} ${row.name} ${row.description} ${row.fields.map(f=>f.name).join(' ')}`.toLowerCase().includes(q));
   card.hidden=!visible;if(visible)count++;
  }
  $('reg-count').textContent=`${count} thanh ghi · bản đồ theo datasheet`;
