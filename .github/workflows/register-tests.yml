@@ -18,12 +18,11 @@ jobs:
           node-version: '22'
       - run: node --test tests/registers.test.mjs
       - run: npm install --no-save playwright@1.62.1
-      - run: npx playwright install --with-deps chromium
       - name: Test mobile dashboard with simulated BLE
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/web.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/lfp4s/ >/dev/null && break || sleep 1; done
-          node tests/register-ui.cjs
+          CHROMIUM_PATH="$(command -v google-chrome)" node tests/register-ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
