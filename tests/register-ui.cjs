@@ -23,4 +23,4 @@ await page.evaluate(async()=>{const m=await import('/lfp4s/register-view.js?v=re
 await page.click('#tab-settings');assert.equal(await page.locator('#zero').isVisible(),true);await page.click('#tab-status');assert.equal(await page.locator('#soc').isVisible(),true);
 await page.setViewportSize({width:320,height:700});await page.click('#tab-home');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 assert.deepEqual(errors,[]);console.log('UI PASS: tabs, 93 registers, snapshot decode, filters, invalid banks, disconnect, old firmware, 320/390px overflow.');await browser.close();
-})().catch(e=>{console.error(e);process.exitCode=1;});
+})().catch(e=>{console.error(e);process.exit(1);});
