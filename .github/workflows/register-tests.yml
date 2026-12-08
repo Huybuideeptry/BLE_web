@@ -24,7 +24,7 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/web.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/lfp4s/ >/dev/null && break || sleep 1; done
           CHROMIUM_PATH="$(command -v google-chrome)" timeout 90s node tests/register-ui.cjs
-          timeout 90s node tests/ota-ui.cjs
+          CHROMIUM_PATH="$(command -v google-chrome)" timeout 90s node tests/ota-ui.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
