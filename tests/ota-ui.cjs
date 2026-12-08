@@ -23,7 +23,7 @@ const assert=require('node:assert/strict');
           case 5:s.state=0;break;
         }
       }};
-      const data={writeValueWithResponse:async b=>{if(!s.verified)throw Error('Unauthenticated');s.written+=b.byteLength;s.chunks++;}};
+      const data={writeValueWithResponse:async b=>{if(b.byteLength>18)throw Error('MTU 23');if(!s.verified)throw Error('Unauthenticated');s.written+=b.byteLength;s.chunks++;}};
       await ota.connectOta({getCharacteristic:async id=>{if(id.includes('0006'))return info;if(id.includes('0007'))return command;if(id.includes('0008'))return data;throw new DOMException('missing','NotFoundError');}},fn=>fn());
     });
     const bytes=Buffer.alloc(4096,0x42);bytes[0]=0xe9;
@@ -34,8 +34,9 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('#ota-progress').getAttribute('value'),'100');
     assert.equal(await page.evaluate(()=>window.otaMock.written),4096);
     assert.equal(await page.evaluate(()=>window.otaMock.verified),true);
+    assert.ok(await page.evaluate(()=>window.otaMock.chunks)>200);
     assert.equal(await page.locator('#ota-secret').inputValue(),'');
     assert.deepEqual(errors,[]);
-    console.log('OTA UI PASS: authenticated START/HASH/DATA/FINISH, 4096 bytes, progress and secret clearing.');
+    console.log('OTA UI PASS: authenticated START/HASH/DATA/FINISH, MTU fallback, progress and secret clearing.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
