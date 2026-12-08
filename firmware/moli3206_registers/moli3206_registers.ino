@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <NimBLEDevice.h>
 #include <math.h>
+#include "ble_ota.h"
 
 // ---------- Cấu hình ----------
 constexpr int SDA_PIN = 8, SCL_PIN = 9;
@@ -194,6 +195,7 @@ class ServerEvents final : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer*, NimBLEConnInfo&) override { connected = true; }
   void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
     connected = false;
+    otaDisconnected();
     NimBLEDevice::startAdvertising();
   }
 } serverEvents;
@@ -375,6 +377,7 @@ void setup() {
   wakePD();
 
   prefs.begin("moli-fuel", false);
+  otaInitSecret();
   socValid = prefs.getBool("socValid", false);
   remainingAh = socValid ? prefs.getFloat("remaining", NOMINAL_AH) : NAN;
   totalDischargedAh = prefs.getFloat("discharged", 0.0f);
@@ -392,6 +395,7 @@ void setup() {
   NimBLECharacteristic* ctrl = service->createCharacteristic(CTRL_UUID, NIMBLE_PROPERTY::WRITE);
   ctrl->setCallbacks(&controlEvents);
   registerChar = service->createCharacteristic(REGS_UUID, NIMBLE_PROPERTY::READ);
+  otaInitCharacteristics(service);
   refreshRegisters(); publishRegisters();
   service->start(); publishMeta(); publishLive();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
@@ -401,6 +405,7 @@ void setup() {
 }
 
 void loop() {
+  otaTick();
     if (Serial.available()) {
     String s = Serial.readStringUntil('\n');
     s.trim(); s.toUpperCase();
@@ -424,7 +429,7 @@ void loop() {
   if (connected && millis() - lastRegistersMs >= 2000) {
     refreshRegisters(); publishRegisters();
   }
-  if (now - lastSaveMs >= 60000) {
+  if (!otaReceiving() && now - lastSaveMs >= 60000) {
     prefs.putFloat("discharged", totalDischargedAh);
     if (socValid) prefs.putFloat("remaining", remainingAh);
     lastSaveMs = now;

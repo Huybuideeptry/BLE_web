@@ -1,4 +1,5 @@
 import { connectRegisters, disconnectRegisters } from './register-view.js?v=registers1';
+import { connectOta, disconnectOta } from './ota.js?v=ota1';
 let gattQueue=Promise.resolve();
 const serialGatt=fn=>{const task=gattQueue.then(fn);gattQueue=task.catch(()=>{});return task};
 const SERVICE='b5f60001-8b1c-46f9-99d4-3a902b01a123';
@@ -98,7 +99,7 @@ async function refreshMeta(){
 }
 
 function disconnected(){
-  clearInterval(metaTimer);disconnectRegisters();live=meta=control=null;
+  clearInterval(metaTimer);disconnectRegisters();disconnectOta();live=meta=control=null;
   show('device','Chưa kết nối');show('connect','Kết nối');
   $('full').disabled=true;$('zero').disabled=true;
   status('Đã ngắt BLE. Chạm Kết nối để thử lại');
@@ -122,6 +123,7 @@ async function connect(){
     status('Đã kết nối · đang chờ dữ liệu');
     await refreshMeta();
     await connectRegisters(service,serialGatt);
+    await connectOta(service,serialGatt);
     metaTimer=setInterval(refreshMeta,5000);
   }catch(e){
     status('Kết nối lỗi: '+e.message,'bad');

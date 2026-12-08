@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#050909">
   <title>A123 4S2P · BMS BLE</title>
-  <link rel="stylesheet" href="style.css?v=registers1">
+  <link rel="stylesheet" href="style.css?v=ota1">
 </head>
 <body>
   <div class="shell">
@@ -30,6 +30,15 @@
       </section>
       <div id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <section class="panel actions"><p>Chỉ xác nhận đầy sau khi sạc LiFe 4S đến 3,60 V/cell và dòng sạc đã giảm.</p><button id="full" disabled>Xác nhận pin đã đầy</button><p>Hiệu chỉnh offset dòng: rút sạc và ngắt hết tải trước khi bấm.</p><button id="zero" disabled>Zero dòng điện (không sạc, không tải)</button><p id="action-result" role="status"></p></section>
+      <section class="panel ota-panel" aria-label="Cập nhật firmware qua BLE">
+        <h2>Cập nhật ESP32-C3 qua BLE</h2>
+        <p>Đứng gần bình, chọn file ứng dụng .bin và nhập OTA KEY đã ghi từ Serial khi nạp lần đầu. Giữ nguồn pin ổn định và màn hình điện thoại sáng đến khi hoàn tất.</p>
+        <label>Firmware .bin<input id="ota-file" type="file" accept=".bin,application/octet-stream"></label>
+        <label>OTA KEY (32 ký tự HEX)<input id="ota-secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="Mã in trên Serial khi nạp lần đầu"></label>
+        <div class="ota-actions"><button id="ota-start" disabled>Bắt đầu cập nhật</button><button id="ota-cancel" disabled>Hủy</button></div>
+        <progress id="ota-progress" max="100" value="0"></progress>
+        <p id="ota-status" role="status">Chưa kết nối BLE để cập nhật firmware.</p>
+      </section>
       </div>
     </main>
     <footer class="bottom-tabs" role="tablist" aria-label="Điều hướng">
@@ -38,6 +47,6 @@
       <button id="tab-settings" role="tab" aria-selected="false" aria-controls="view-settings" data-tab="settings"><span>⚙</span>Thiết lập</button>
     </footer>
   </div>
-  <script type="module" src="app.js?v=registers1"></script>
+  <script type="module" src="app.js?v=ota1"></script>
 </body>
 </html>

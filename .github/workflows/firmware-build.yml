@@ -24,4 +24,9 @@ jobs:
         run: |
           arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_c3
           arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_probe
-          arduino-cli compile --fqbn esp32:esp32:esp32c3 firmware/moli3206_registers
+          arduino-cli compile --fqbn esp32:esp32:esp32c3 --output-dir build/moli3206_registers firmware/moli3206_registers
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moli3206-registers-ota-bin
+          path: build/moli3206_registers/moli3206_registers.ino.bin
+          if-no-files-found: error
