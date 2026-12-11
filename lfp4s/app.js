@@ -1,5 +1,5 @@
 import { connectRegisters, disconnectRegisters } from './register-view.js?v=registers1';
-import { connectOta, disconnectOta } from './ota.js?v=ota1';
+import { connectOta, disconnectOta } from './ota.js?v=tuning1';
 let gattQueue=Promise.resolve();
 const serialGatt=fn=>{const task=gattQueue.then(fn);gattQueue=task.catch(()=>{});return task};
 const SERVICE='b5f60001-8b1c-46f9-99d4-3a902b01a123';
@@ -17,7 +17,7 @@ function parseLive(d){
   const f=d.getUint8(1),v=[];
   for(let i=0;i<4;i++)v.push(d.getUint16(5+i*2,true));
   const signed=d.getInt16(13,true),soc=d.getUint16(15,true),rem=d.getUint16(17,true);
-  return {valid:!!(f&1),currentValid:!!(f&2),socValid:!!(f&4),
+  return {valid:!!(f&1),currentValid:!!(f&2),socValid:!!(f&4),socEstimated:!!(f&8),
     flags:[d.getUint8(2),d.getUint8(3),d.getUint8(4)],cells:v,
     current:!(f&2)||signed===32767?null:signed/100,
     soc:!(f&4)||soc===65535?null:soc/10,remaining:!(f&4)||rem===65535?null:rem,seq:d.getUint8(19)};
@@ -32,7 +32,7 @@ function render(x){
   show('voltage',total.toFixed(2)+' V');
   show('current',x.current===null?'— A':(x.current>=0?'+':'')+x.current.toFixed(2)+' A');
   show('soc',x.soc===null?'—':Math.round(x.soc)+'%');
-  show('soc-note',x.soc===null?'SOC chưa hiệu chuẩn (cần bấm "Xác nhận pin đã đầy")':'SOC dựa trên đếm dòng');
+  show('soc-note',x.soc===null?'SOC chưa hiệu chuẩn (cần bấm "Xác nhận pin đã đầy")':x.socEstimated?'Tạm tính theo 5 Ah · chưa xác nhận đầy':'SOC đếm dòng · dung lượng 5 Ah');
   $('progress').style.strokeDasharray=`${x.soc===null?0:Math.max(0,Math.min(585,x.soc*5.85))} 780`;
   show('remaining',x.remaining===null?'—':(x.remaining/1000).toFixed(2));
   show('hi',hi.toFixed(3));show('lo',lo.toFixed(3));show('delta',integer((hi-lo)*1000));
@@ -73,12 +73,7 @@ function histFlags(f1,f2){
   return out.length?out.join(' '):'Không';
 }
 
-async function refreshMeta(){
-  if(!meta)return;
-  try{
-    const target=meta;
-    const v=await serialGatt(()=>target.readValue());
-    if(meta!==target)return;
+function renderMeta(v){
     if(v.byteLength!==20||v.getUint8(0)!==1)return;
     const cycles=v.getUint32(5,true);
     show('cycles',v.getUint8(1)&4?(cycles/1000).toFixed(2):'—');
@@ -95,6 +90,15 @@ async function refreshMeta(){
     $('temp').title='Nhiệt độ nội chip (tham khảo): '+fmt(tc);
 
     show('hist',histFlags(v.getUint8(14),v.getUint8(15)));
+}
+
+async function refreshMeta(){
+  if(!meta)return;
+  try{
+    const target=meta;
+    const v=await serialGatt(()=>target.readValue());
+    if(meta!==target)return;
+    renderMeta(v);
   }catch(e){console.warn(e)}
 }
 
@@ -124,7 +128,11 @@ async function connect(){
     await refreshMeta();
     await connectRegisters(service,serialGatt);
     await connectOta(service,serialGatt);
-    metaTimer=setInterval(refreshMeta,5000);
+    if(meta.properties?.notify){
+      meta.addEventListener('characteristicvaluechanged',e=>renderMeta(e.target.value));
+      try { await meta.startNotifications(); }
+      catch { metaTimer=setInterval(refreshMeta,1000); }
+    } else metaTimer=setInterval(refreshMeta,5000);
   }catch(e){
     status('Kết nối lỗi: '+e.message,'bad');
     if(device?.gatt?.connected)device.gatt.disconnect();

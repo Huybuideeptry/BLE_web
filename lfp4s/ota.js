@@ -1,4 +1,4 @@
-// BLE OTA v1: authenticate each update with the per-device secret, verify SHA-256 on ESP32.
+// OTA v2 uses a UTF-8 password; v1 retains the legacy 16-byte HEX key.
 const BASE='b5f600';
 const uuid=n=>`${BASE}${n.toString(16).padStart(2,'0')}-8b1c-46f9-99d4-3a902b01a123`;
 const $=id=>document.getElementById(id);
@@ -9,8 +9,8 @@ const write=(ch,bytes)=>queue(()=>ch.writeValueWithResponse(bytes));
 const read=()=>queue(()=>infoChar.readValue());
 const getInfo=async()=>{
   const d=await read();
-  if(d.byteLength!==32||d.getUint8(0)!==1)throw Error('Firmware OTA không đúng phiên bản');
-  return {state:d.getUint8(1),error:d.getUint8(2),mask:d.getUint8(3),nonce:new Uint8Array(d.buffer,d.byteOffset+4,16).slice(),written:d.getUint32(20,true),size:d.getUint32(24,true),capacity:d.getUint32(28,true)};
+  if(d.byteLength!==32||![1,2].includes(d.getUint8(0)))throw Error('Firmware OTA không đúng phiên bản');
+  return {version:d.getUint8(0),state:d.getUint8(1),error:d.getUint8(2),mask:d.getUint8(3),nonce:new Uint8Array(d.buffer,d.byteOffset+4,16).slice(),written:d.getUint32(20,true),size:d.getUint32(24,true),capacity:d.getUint32(28,true)};
 };
 const requireActive=token=>{if(token!==epoch||!infoChar)throw Error('BLE đã ngắt kết nối');};
 async function waitFor(test,token,timeout=12000){
@@ -29,7 +29,7 @@ const fromHex=hex=>Uint8Array.from(hex.match(/../g),byte=>parseInt(byte,16));
 async function upload(){
   if(busy||!infoChar)return;
   const file=$('ota-file').files[0],secret=$('ota-secret').value.trim();
-  if(!file||!/^([0-9a-fA-F]{32})$/.test(secret)){status('Chọn file .bin và nhập OTA KEY 32 ký tự HEX in trên Serial.');return;}
+  if(!file||!secret){status('Chọn file .bin và nhập mật khẩu OTA.');return;}
   if(!file.name.toLowerCase().endsWith('.bin')){status('Chỉ chọn file firmware .bin của ESP32-C3.');return;}
   const token=epoch;
   busy=true;$('ota-start').disabled=true;$('ota-cancel').disabled=false;
@@ -38,6 +38,7 @@ async function upload(){
     const bytes=new Uint8Array(await file.arrayBuffer());
     requireActive(token);
     const initial=await getInfo();
+    if(initial.version===1&&!/^[0-9a-fA-F]{32}$/.test(secret))throw Error('Firmware cũ cần OTA KEY 32 ký tự HEX trên Serial để nâng cấp lần này.');
     if(bytes.length<4096||bytes.length>initial.capacity||bytes[0]!==0xE9)throw Error(`File không phải ứng dụng ESP32 hoặc vượt vùng OTA (${initial.capacity} byte).`);
     if(initial.state===2)throw Error('ESP32 đang nhận một bản cập nhật khác.');
     status('Đang tính mã kiểm tra SHA-256…');
@@ -50,7 +51,7 @@ async function upload(){
       await waitFor(s=>s.state===1&&(s.mask&(1<<i)),token);
     }
     const authData=new Uint8Array([...initial.nonce,...little32(bytes.length),...digest]);
-    const key=await crypto.subtle.importKey('raw',fromHex(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const key=await crypto.subtle.importKey('raw',initial.version===1?fromHex(secret):new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const signature=new Uint8Array(await crypto.subtle.sign('HMAC',key,authData));
     $('ota-secret').value='';
     await write(cmdChar,new Uint8Array([3,...signature.slice(0,16)]));
@@ -101,6 +102,8 @@ export async function connectOta(service,serialGatt){
     infoChar=info;cmdChar=cmd;dataChar=data;
     const s=await getInfo();
     if(token!==epoch)return;
+    $('ota-secret').value=s.version===2?'12345':'';
+    $('ota-secret').placeholder=s.version===2?'Mặc định 12345':'OTA KEY cũ: 32 ký tự HEX';
     $('ota-start').disabled=false;
     status(`Sẵn sàng cập nhật qua BLE · vùng OTA ${Math.floor(s.capacity/1024)} KiB.`);
   }catch(e){

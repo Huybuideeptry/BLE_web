@@ -19,13 +19,13 @@ constexpr float VOLT_GAIN = 1.0f;                 // chỉnh sau khi so với đ
 constexpr float CELL_OFFSET_MV[4] = {
   -11.0f,  // Cell 1: giữa B- và B1
   -14.0f,  // Cell 2: giữa B1 và B2
-  -24.0f,  // Cell 3: giữa B2 và B3
+  -14.0f,  // Cell 3: giữa B2 và B3
   -14.0f   // Cell 4: giữa B3 và B4
 };
 constexpr float CURRENT_A_PER_COUNT = 0.0215f;    // đã đo thực ở 1/2/3 A (datasheet suy ra 0.0078 là sai)
 constexpr bool  USE_DSG_REG = true;               // thanh ghi 0x6D mới là dòng (dương = sạc, âm = xả)
 constexpr float DEADBAND_A = 0.05f;
-constexpr uint32_t READ_MS_CONN = 150, READ_MS_IDLE = 2000, NOTIFY_MS = 500;
+constexpr uint32_t READ_MS_CONN = 120, READ_MS_IDLE = 6000, NOTIFY_MS = 250;
 constexpr float NTC_R25_K = 10.0f, NTC_B = 3435.0f;   // 103AT3435
 constexpr bool  T2_IS_REAL = false;      // TS2 đang là điện trở cố định, không phải NTC
 constexpr float TCHIP_OFFSET_C = 0.0f;   // chỉnh sau khi so với nhiệt kế
@@ -42,7 +42,7 @@ uint8_t regConfig[27] = {}, regStatus[28] = {}, regControl[8] = {}, regOtp[28] =
 bool regConfigValid = false, regStatusValid = false, regControlValid = false, regOtpValid = false;
 uint32_t regConfigMs = 0, regStatusMs = 0, regControlMs = 0, regOtpMs = 0, lastRegistersMs = 0;
 volatile bool connected = false, fullReq = false, zeroReq = false;
-bool valid = false, socValid = false;
+bool valid = false, socValid = false, socEstimated = true;
 uint8_t status1 = 0, status2 = 0, status3 = 0, flag1 = 0, flag2 = 0, extraReg = 0;
 uint8_t seq = 0, failCount = 0;
 float bmsMv[4] = {}; // Dien ap BMS truoc gain/offset tren ESP32, don vi mV
@@ -219,7 +219,8 @@ void handleCommands() {
   bool ok = valid && !isnan(currentA) && fabsf(currentA) <= 0.5f;
   if (ok) for (uint16_t v : mv) if (v < 3450 || v > 3620) ok = false;
   if (ok) {
-    remainingAh = NOMINAL_AH; socValid = true;
+    remainingAh = NOMINAL_AH; socValid = true; socEstimated = false;
+    prefs.putBool("estimated", false);
     prefs.putFloat("remaining", remainingAh);
     prefs.putBool("socValid", true);
     Serial.println("SOC anchor = FULL");
@@ -262,7 +263,7 @@ bool measure() {
   const int16_t raw = (int16_t)(USE_DSG_REG ? rawDischarge : rawCharge);   // bù hai
   if (zeroReq) {
     zeroSum += raw;
-    if (++zeroN >= 16) {
+    if (++zeroN >= 26) {
       currentZeroCounts = zeroSum / zeroN;
       prefs.putFloat("zero", currentZeroCounts);
       Serial.printf("ZERO offset = %.1f count\n", currentZeroCounts);
@@ -296,11 +297,12 @@ void publishMeta() {
   p[14] = flag1; p[15] = flag2; p[16] = extraReg;
   p[17] = (uint8_t)toI8(tempT1); p[18] = (uint8_t)toI8(tempT2); p[19] = (uint8_t)toI8(tempChip);
   metaChar->setValue(p, sizeof(p));
+  if (connected) metaChar->notify();
 }
 // LIVE (20 byte): status3 bit7 = BAL (đang cân bằng), bit3 = CHGING, bit2 = DSGING
 void publishLive() {
   uint8_t p[20] = {}; p[0] = 1;
-  p[1] = (valid ? 1 : 0) | (!isnan(currentA) && valid ? 2 : 0) | (socValid && valid ? 4 : 0);
+  p[1] = (valid ? 1 : 0) | (!isnan(currentA) && valid ? 2 : 0) | (socValid && valid ? 4 : 0) | (socEstimated ? 8 : 0);
   p[2] = status1; p[3] = status2; p[4] = status3;
   for (int i = 0; i < 4; ++i) set16(p + 5 + 2 * i, valid ? mv[i] : 0);
   const int16_t centiA = isnan(currentA) ? 32767 : constrain(lroundf(currentA * 100), -32768L, 32766L);
@@ -338,7 +340,7 @@ void publishRegisters() {
     CELL_OFFSET_MV[3], CURRENT_A_PER_COUNT, currentZeroCounts, NOMINAL_AH, remainingAh, totalDischargedAh};
   static_assert(sizeof(float) == 4, "BLE protocol requires float32");
   memcpy(p + 80, params, sizeof(params));
-  p[120] = (socValid ? 1 : 0) | (USE_DSG_REG ? 2 : 0) | (T2_IS_REAL ? 4 : 0) | (valid ? 8 : 0);
+  p[120] = (socValid ? 1 : 0) | (USE_DSG_REG ? 2 : 0) | (T2_IS_REAL ? 4 : 0) | (valid ? 8 : 0) | (socEstimated ? 16 : 0);
   set32(p + 124, millis()); memcpy(p + 128, regOtp, 28); set32(p + 156, regOtpMs);
   registerChar->setValue(p, sizeof(p));
 }
@@ -379,7 +381,17 @@ void setup() {
   prefs.begin("moli-fuel", false);
   otaInitSecret();
   socValid = prefs.getBool("socValid", false);
-  remainingAh = socValid ? prefs.getFloat("remaining", NOMINAL_AH) : NAN;
+  remainingAh = socValid ? prefs.getFloat("remaining", NAN) : NAN;
+  socEstimated = prefs.getBool("estimated", !socValid);
+  if (!isfinite(remainingAh)) {
+    remainingAh = NOMINAL_AH;
+    socEstimated = true;
+  }
+  remainingAh = constrain(remainingAh, 0.0f, NOMINAL_AH);
+  socValid = true;
+  prefs.putFloat("remaining", remainingAh);
+  prefs.putBool("estimated", socEstimated);
+  prefs.putBool("socValid", true);
   totalDischargedAh = prefs.getFloat("discharged", 0.0f);
   currentZeroCounts = prefs.getFloat("zero", 0.0f);
 
@@ -391,7 +403,7 @@ void setup() {
   server->setCallbacks(&serverEvents);
   NimBLEService* service = server->createService(SERVICE_UUID);
   liveChar = service->createCharacteristic(LIVE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
-  metaChar = service->createCharacteristic(META_UUID, NIMBLE_PROPERTY::READ);
+  metaChar = service->createCharacteristic(META_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY);
   NimBLECharacteristic* ctrl = service->createCharacteristic(CTRL_UUID, NIMBLE_PROPERTY::WRITE);
   ctrl->setCallbacks(&controlEvents);
   registerChar = service->createCharacteristic(REGS_UUID, NIMBLE_PROPERTY::READ);
@@ -399,7 +411,14 @@ void setup() {
   refreshRegisters(); publishRegisters();
   service->start(); publishMeta(); publishLive();
   NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
-  adv->addServiceUUID(SERVICE_UUID);
+  NimBLEAdvertisementData advertisement, scanResponse;
+  advertisement.setFlags(0x06);
+  advertisement.addServiceUUID(SERVICE_UUID);
+  advertisement.setName("A123-BMS", false); // 31-byte ADV: flags + UUID + short name
+  scanResponse.setName("A123-4S2P-BMS");
+  adv->setAdvertisementData(advertisement);
+  adv->setScanResponseData(scanResponse);
+  adv->enableScanResponse(true);
   adv->setMinInterval(1600); adv->setMaxInterval(1600);
   adv->start();
 }
@@ -424,7 +443,10 @@ void loop() {
       printBalanceLive();
       lastDebugMs = now;
     }
-    if (connected && now - lastSentMs >= NOTIFY_MS) { publishLive(); publishMeta(); lastSentMs = now; }
+
+  }
+  if (connected && millis() - lastSentMs >= NOTIFY_MS) {
+    publishLive(); publishMeta(); lastSentMs = millis();
   }
   if (connected && millis() - lastRegistersMs >= 2000) {
     refreshRegisters(); publishRegisters();

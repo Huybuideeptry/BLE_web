@@ -10,9 +10,8 @@ static constexpr char OTA_STATUS_UUID[] = "b5f60006-8b1c-46f9-99d4-3a902b01a123"
 static constexpr char OTA_CMD_UUID[]    = "b5f60007-8b1c-46f9-99d4-3a902b01a123";
 static constexpr char OTA_DATA_UUID[]   = "b5f60008-8b1c-46f9-99d4-3a902b01a123";
 static NimBLECharacteristic *otaStatusChar = nullptr;
-static Preferences otaPrefs;
-static uint8_t otaKey[16], otaNonce[16], otaDigest[32], otaHashMask = 0;
-static bool otaKeyValid = true;
+static constexpr char OTA_PASSWORD[] = "12345";
+static uint8_t otaNonce[16], otaDigest[32], otaHashMask = 0;
 static uint32_t otaSize = 0, otaWritten = 0, otaLastMs = 0, otaRestartAt = 0;
 static uint8_t otaState = 0, otaError = 0;  // 0 idle, 1 setup, 2 receiving, 4 done, 5 error
 static mbedtls_sha256_context otaSha;
@@ -31,7 +30,7 @@ static uint32_t otaGet32(const uint8_t* p) {
   return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 }
 static void otaStatus() {
-  uint8_t p[32] = {1, otaState, otaError, otaHashMask};
+  uint8_t p[32] = {2, otaState, otaError, otaHashMask};
   memcpy(p + 4, otaNonce, 16);
   otaPut32(p + 20, otaWritten); otaPut32(p + 24, otaSize);
   const esp_partition_t *part = esp_ota_get_next_update_partition(nullptr);
@@ -46,18 +45,8 @@ static void otaFail(uint8_t reason) {
   otaCloseSha(); otaState = 5; otaError = reason; otaNonceNew(); otaStatus();
 }
 static void otaInitSecret() {
-  otaPrefs.begin("moli-ota", false);
-  if (otaPrefs.getBytesLength("key") != sizeof(otaKey)) {
-    esp_fill_random(otaKey, sizeof(otaKey));
-    if (otaPrefs.putBytes("key", otaKey, sizeof(otaKey)) != sizeof(otaKey)) {
-      Serial.println("OTA: khong luu duoc ma khoa; OTA bi vo hieu hoa");
-      otaKeyValid = false;
-    }
-  } else otaPrefs.getBytes("key", otaKey, sizeof(otaKey));
   otaNonceNew();
-  Serial.print("OTA KEY (giu bi mat, ghi lai truoc khi dong hop): ");
-  for (uint8_t b : otaKey) Serial.printf("%02X", b);
-  Serial.println();
+  Serial.println("OTA password: 12345 (protocol v2)");
 }
 static void otaQueue(NimBLECharacteristic *ch, bool isData) {
   const std::string v = ch->getValue();
@@ -108,10 +97,10 @@ static void otaCommand(const uint8_t *p, uint16_t n) {
     memcpy(msg, otaNonce, 16); otaPut32(msg + 16, otaSize);
     memcpy(msg + 20, otaDigest, 32);
     const mbedtls_md_info_t *info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-    if (!info || mbedtls_md_hmac(info, otaKey, 16, msg, sizeof(msg), expected)) { otaFail(2); return; }
+    if (!info || mbedtls_md_hmac(info, reinterpret_cast<const unsigned char*>(OTA_PASSWORD), sizeof(OTA_PASSWORD) - 1, msg, sizeof(msg), expected)) { otaFail(2); return; }
     uint8_t diff = 0;
     for (unsigned i = 0; i < 16; ++i) diff |= expected[i] ^ p[i + 1];
-    if (diff || !otaKeyValid) { otaFail(3); return; }
+    if (diff) { otaFail(3); return; }
     if (!Update.begin(otaSize, U_FLASH)) { otaFail(4); return; }
     mbedtls_sha256_init(&otaSha); otaShaOpen = true;
     if (mbedtls_sha256_starts(&otaSha, 0)) { otaFail(5); return; }

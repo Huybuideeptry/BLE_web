@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/registers.test.mjs
+      - run: node --test tests/*.test.mjs
       - run: npm install --no-save playwright@1.62.1
       - name: Test mobile dashboard with simulated BLE
         run: |
