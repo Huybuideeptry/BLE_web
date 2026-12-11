@@ -8,7 +8,7 @@ See `../../lfp4s/REGISTER_PROTOCOL.md` for the packet, access map and limitation
 
 ## Bản điều chỉnh 5 Ah / BLE / OTA
 
-- Dung lượng danh định cố định 5 Ah. Giữ dung lượng còn lại đã lưu; nếu chưa có thì khởi tạo 5 Ah (100% tạm tính), lưu NVS và đếm dòng tiếp. Đây không phải phép đo SOC ban đầu. FULL hợp lệ xác nhận mốc đầy và bỏ nhãn tạm tính. SOH vẫn chưa xác định nếu chưa đo dung lượng thực tế.
+- Dung lượng danh định cố định 5 Ah. Giữ SOC đã xác nhận đầy hoặc ước lượng bằng thuật toán mới. Tự bỏ giá trị khởi tạo 100% tạm của bản cũ. Khi chưa có SOC, đợi đọc thành công, nội suy điện áp nhóm cell thấp nhất bằng bảng LFP gần đúng trong soc_estimator.h, lưu NVS rồi đếm dòng tiếp. Không đổi % theo điện áp liên tục. Bảng là giả định kỹ thuật thô, chưa được hiệu chuẩn riêng cho A123; không phải bảng OCV chính thức của hãng. Nên ngắt sạc/tải và để pin nghỉ trước khi nạp lần này. Ví dụ cả bốn nhóm 3,325 V cho khoảng 65%; điện áp tổng 13,3 V riêng nó không đủ nếu các nhóm lệch nhau. FULL hợp lệ xác nhận mốc đầy và bỏ nhãn tạm tính. SOH vẫn chưa xác định nếu chưa đo dung lượng thực tế.
 - Đọc khi kết nối 120 ms, không kết nối 6000 ms; gửi LIVE và META khoảng 250 ms độc lập lịch đọc. Độ trễ thực tế phụ thuộc bit-bang/BLE. Không kết nối vẫn chạy, không phải deep sleep.
 - Quảng bá tên ngắn A123-BMS và tên đầy đủ A123-4S2P-BMS trong scan response. Quét lại/xóa thông tin thiết bị đã lưu nếu hệ điều hành còn giữ tên cũ.
 - OTA v2 dùng mật khẩu UTF-8 mặc định **12345** trong ble_ota.h. Đây là mật khẩu ứng dụng, không phải PIN ghép đôi của hệ điều hành. Web vẫn hỗ trợ OTA v1: để cài bản mới qua BLE từ firmware cũ, nhập OTA KEY 32 ký tự HEX cũ một lần; sau đó dùng 12345.

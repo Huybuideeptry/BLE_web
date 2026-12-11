@@ -32,7 +32,7 @@ function render(x){
   show('voltage',total.toFixed(2)+' V');
   show('current',x.current===null?'— A':(x.current>=0?'+':'')+x.current.toFixed(2)+' A');
   show('soc',x.soc===null?'—':Math.round(x.soc)+'%');
-  show('soc-note',x.soc===null?'SOC chưa hiệu chuẩn (cần bấm "Xác nhận pin đã đầy")':x.socEstimated?'Tạm tính theo 5 Ah · chưa xác nhận đầy':'SOC đếm dòng · dung lượng 5 Ah');
+  show('soc-note',x.soc===null?'Đang chờ dữ liệu để ước lượng SOC':x.socEstimated?'SOC ước lượng từ điện áp + đếm dòng · 5 Ah':'SOC đếm dòng · dung lượng 5 Ah');
   $('progress').style.strokeDasharray=`${x.soc===null?0:Math.max(0,Math.min(585,x.soc*5.85))} 780`;
   show('remaining',x.remaining===null?'—':(x.remaining/1000).toFixed(2));
   show('hi',hi.toFixed(3));show('lo',lo.toFixed(3));show('delta',integer((hi-lo)*1000));

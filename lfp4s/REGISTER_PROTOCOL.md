@@ -48,4 +48,4 @@ The loop refreshes config/control every 2 seconds while BLE is connected; status
 Serve the repo on `127.0.0.1:8765`, install Playwright Chromium, then `node tests/register-ui.cjs`. This uses synthetic BLE snapshots, not a physical battery. GitHub Actions builds all firmware sketches with core 3.3.0.
 
 ## Extension: 5 Ah provisional SOC and fast metadata
-LIVE byte 1 bit 3 marks provisional SOC (initialized to 5 Ah without a confirmed full anchor). Register snapshot byte 120 bit 4 carries the same flag. FULL clears it. META now supports NOTIFY at the LIVE cadence (~250 ms); old READ-only firmware remains supported. OTA status version 2 uses UTF-8 password bytes for the HMAC key, default `12345`; version 1 keeps raw decoded 32-character HEX keys.
+LIVE byte 1 bit 3 marks provisional SOC (initialized from a coarse voltage estimate without a confirmed full anchor). Register snapshot byte 120 bit 4 carries the same flag. FULL clears it. META now supports NOTIFY at the LIVE cadence (~250 ms); old READ-only firmware remains supported. OTA status version 2 uses UTF-8 password bytes for the HMAC key, default `12345`; version 1 keeps raw decoded 32-character HEX keys.

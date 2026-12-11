@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/*.test.mjs
+      - run: g++ -std=c++11 tests/soc-estimator.cpp -o /tmp/soc-test && /tmp/soc-test
       - run: npm install --no-save playwright@1.62.1
       - name: Test mobile dashboard with simulated BLE
         run: |

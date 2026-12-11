@@ -1,3 +1,4 @@
+#include "soc_estimator.h"
 // ESP32 + MoLi3206 (bản phần cứng, OTP đã config cho LFP 4S), A123 4S2P, shunt R001 = 1 mΩ.
 // NimBLE-Arduino 2.x. I2C bit-bang ~10 kHz (driver Wire không giao tiếp được với chip này).
 // Chỉ ĐỌC từ BMS, không ghi thanh ghi bảo vệ/OTP/cờ nào.
@@ -43,6 +44,7 @@ bool regConfigValid = false, regStatusValid = false, regControlValid = false, re
 uint32_t regConfigMs = 0, regStatusMs = 0, regControlMs = 0, regOtpMs = 0, lastRegistersMs = 0;
 volatile bool connected = false, fullReq = false, zeroReq = false;
 bool valid = false, socValid = false, socEstimated = true;
+bool socSeedPending = false;
 uint8_t status1 = 0, status2 = 0, status3 = 0, flag1 = 0, flag2 = 0, extraReg = 0;
 uint8_t seq = 0, failCount = 0;
 float bmsMv[4] = {}; // Dien ap BMS truoc gain/offset tren ESP32, don vi mV
@@ -221,6 +223,7 @@ void handleCommands() {
   if (ok) {
     remainingAh = NOMINAL_AH; socValid = true; socEstimated = false;
     prefs.putBool("estimated", false);
+    prefs.putUChar("socModel", SOC_MODEL_VERSION);
     prefs.putFloat("remaining", remainingAh);
     prefs.putBool("socValid", true);
     Serial.println("SOC anchor = FULL");
@@ -275,6 +278,17 @@ bool measure() {
   currentA = amps;
   valid = true;
 
+  if (socSeedPending) {
+    remainingAh = socSeedAh(mv);
+    socValid = true; socEstimated = true; socSeedPending = false;
+    lastMeasureMs = 0; // do not integrate time preceding the voltage seed
+    prefs.putFloat("remaining", remainingAh);
+    prefs.putBool("estimated", true);
+    prefs.putBool("socValid", true);
+    prefs.putUChar("socModel", SOC_MODEL_VERSION);
+    Serial.printf("SOC voltage estimate: %.1f%% (%.3f Ah), I=%.2f A; chinh xac hon khi pin nghi\n",
+                  remainingAh / NOMINAL_AH * 100.0f, remainingAh, currentA);
+  }
   const uint32_t now = millis(), elapsed = now - lastMeasureMs;
   if (lastMeasureMs && elapsed <= 10000) {
     const float deltaAh = currentA * ((float)elapsed / 3600000.0f);
@@ -383,15 +397,12 @@ void setup() {
   socValid = prefs.getBool("socValid", false);
   remainingAh = socValid ? prefs.getFloat("remaining", NAN) : NAN;
   socEstimated = prefs.getBool("estimated", !socValid);
-  if (!isfinite(remainingAh)) {
-    remainingAh = NOMINAL_AH;
-    socEstimated = true;
+  socSeedPending = socNeedsVoltageSeed(socValid, remainingAh, socEstimated,
+                                      prefs.getUChar("socModel", 0));
+  if (socSeedPending) {
+    remainingAh = NAN; socValid = false; socEstimated = true;
+    Serial.println("SOC: cho dien ap de uoc luong lai, bo moc 100% tam cu");
   }
-  remainingAh = constrain(remainingAh, 0.0f, NOMINAL_AH);
-  socValid = true;
-  prefs.putFloat("remaining", remainingAh);
-  prefs.putBool("estimated", socEstimated);
-  prefs.putBool("socValid", true);
   totalDischargedAh = prefs.getFloat("discharged", 0.0f);
   currentZeroCounts = prefs.getFloat("zero", 0.0f);
 
