@@ -3,3 +3,7 @@ node_modules/
 *.before_playlist*
 *.bin
 *.csv
+
+mobile/www/
+mobile/android/
+*.apk

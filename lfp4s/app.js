@@ -7,6 +7,8 @@ const LIVE='b5f60002-8b1c-46f9-99d4-3a902b01a123';
 const META='b5f60003-8b1c-46f9-99d4-3a902b01a123';
 const CONTROL='b5f60004-8b1c-46f9-99d4-3a902b01a123';
 const $=id=>document.getElementById(id);
+const bluetooth=globalThis.bmsBluetooth||navigator.bluetooth;
+let connecting=false;
 let device, live, meta, control, metaTimer, lastPacket=0;
 const show=(id,value)=>$(id).textContent=value;
 const integer=(v,unit='')=>v===null?'—':v.toFixed(0)+unit;
@@ -110,19 +112,21 @@ function disconnected(){
 }
 
 async function connect(){
-  if(!navigator.bluetooth){status('Cần Chrome Android hoặc trình duyệt hỗ trợ Web Bluetooth qua HTTPS','bad');return}
+  if(connecting)return;
+  if(!bluetooth){status('Cần Chrome Android hoặc trình duyệt hỗ trợ Web Bluetooth qua HTTPS','bad');return}
+  connecting=true;
   try{
-    if(device?.gatt?.connected){device.gatt.disconnect();return}
-    device=await navigator.bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
+    if(device?.gatt?.connected){await device.gatt.disconnect();return}
+    device=await bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
     device.addEventListener('gattserverdisconnected',disconnected);
     const server=await device.gatt.connect(),service=await server.getPrimaryService(SERVICE);
     live=await service.getCharacteristic(LIVE);
     meta=await service.getCharacteristic(META);
     control=await service.getCharacteristic(CONTROL);
-    await live.startNotifications();
     live.addEventListener('characteristicvaluechanged',e=>{
       try{render(parseLive(e.target.value))}catch(err){status(err.message,'bad')}
     });
+    await live.startNotifications();
     show('device',device.name||'MoLi3206');show('connect','Ngắt');
     status('Đã kết nối · đang chờ dữ liệu');
     await refreshMeta();
@@ -135,8 +139,8 @@ async function connect(){
     } else metaTimer=setInterval(refreshMeta,5000);
   }catch(e){
     status('Kết nối lỗi: '+e.message,'bad');
-    if(device?.gatt?.connected)device.gatt.disconnect();
-  }
+    if(device?.gatt?.connected)await device.gatt.disconnect();
+  }finally{connecting=false;}
 }
 
 $('connect').addEventListener('click',connect);

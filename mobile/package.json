@@ -1,0 +1,25 @@
+{
+  "name": "a123-bms-android",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "android:create": "npm run build && cap add android && node prepare-android.mjs && cap sync android",
+    "test": "node --test ../tests/native-ble.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@capacitor-community/bluetooth-le": "7.3.2",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "esbuild": "0.25.12"
+  },
+  "private": true
+}

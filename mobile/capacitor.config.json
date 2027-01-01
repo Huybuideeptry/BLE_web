@@ -1,0 +1,7 @@
+{
+  "appId": "vn.huy.a123bms",
+  "appName": "A123 BMS",
+  "webDir": "www",
+  "server": {"androidScheme": "https"},
+  "plugins": {"BluetoothLe": {"displayStrings": {"scanning":"Đang tìm bình…","cancel":"Hủy","availableDevices":"Chọn bình A123","noDeviceFound":"Chưa tìm thấy bình"}}}
+}
