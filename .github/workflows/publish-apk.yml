@@ -1,0 +1,31 @@
+name: Publish Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-apk.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: A123-BMS-Android-APK
+          run-id: 53136569041
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify tested APK
+        run: |
+          echo "3bbef1b4a8cdcb06390b350a8e2a936a0f5a5493b504891bec70e0842bce97c7  apk/A123-BMS-1.0-debug.apk" | sha256sum -c -
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Huybuideeptry/BLE_web
+        run: |
+          if ! gh release view android-v1.0.0-debug >/dev/null 2>&1; then
+            gh release create android-v1.0.0-debug --target bb9dfc5ad07a707085a4365ccb3801b843bb21d1 --prerelease --title "A123 BMS Android 1.0 (bản thử nghiệm)" --notes "APK Android dùng ngoại tuyến, kết nối BLE với firmware MoLi3206 hiện tại. Có dashboard, đọc thanh ghi và OTA. Ngắt kết nối web trước khi dùng app. Bản debug đã build và kiểm tra tự động; BLE/OTA cần thử trên điện thoại thật."
+          fi
+          gh release upload android-v1.0.0-debug apk/A123-BMS-1.0-debug.apk --clobber
